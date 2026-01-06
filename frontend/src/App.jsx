@@ -50,6 +50,30 @@ function App() {
     }
   }
 
+  const renderValue = (value) => {
+    if (Array.isArray(value)) {
+      return (
+        <ul className="table-list">
+          {value.map((item, idx) => (
+            <li key={idx}>{renderValue(item)}</li>
+          ))}
+        </ul>
+      )
+    } else if (typeof value === 'object' && value !== null) {
+      return (
+        <div className="nested-table-container">
+          {Object.entries(value).map(([subKey, subValue]) => (
+            <div key={subKey} className="nested-row">
+              <span className="nested-key">{subKey.replace(/_/g, ' ')}: </span>
+              <span className="nested-value">{renderValue(subValue)}</span>
+            </div>
+          ))}
+        </div>
+      )
+    }
+    return value?.toString() || 'N/A'
+  }
+
   const renderTable = (data) => {
     return (
       <div className="resume-table-container">
@@ -59,13 +83,7 @@ function App() {
               <tr key={key}>
                 <td className="table-key">{key.replace(/_/g, ' ')}</td>
                 <td className="table-value">
-                  {Array.isArray(value) ? (
-                    <ul className="table-list">
-                      {value.map((item, idx) => <li key={idx}>{item}</li>)}
-                    </ul>
-                  ) : (
-                    value?.toString() || 'N/A'
-                  )}
+                  {renderValue(value)}
                 </td>
               </tr>
             ))}

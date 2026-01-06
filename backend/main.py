@@ -102,7 +102,7 @@ async def upload_resume(file: UploadFile = File(...)):
             gpt_response = gpt_response.strip("`").replace("json", "").strip()
 
         parsed_data = json.loads(gpt_response)
-        
+        print(parsed_data)
         return {
             "message": "Resume processed successfully",
             "data": parsed_data
