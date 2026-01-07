@@ -1,19 +1,10 @@
 import os
-import io
-import json
-from typing import List, Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-import pdfplumber
-import pytesseract
-from PIL import Image
-from openai import OpenAI
-from dotenv import load_dotenv
-
-load_dotenv()
+from services.file_processing import extract_text_from_pdf, extract_text_from_image
+from services.ai_service import extract_resume_data
 
 app = FastAPI()
-
 
 app.add_middleware(
     CORSMiddleware,
@@ -23,38 +14,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-
-def extract_text_from_pdf(file_bytes: bytes) -> str:
-    try:
-        with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            text = ""
-            for page in pdf.pages:
-                extracted = page.extract_text()
-                if extracted:
-                    text += extracted + "\n"
-        return text
-    except Exception as e:
-        print(f"Error extracting PDF: {e}")
-        return ""
-
-def extract_text_from_image(file_bytes: bytes) -> str:
-    try:
-        image = Image.open(io.BytesIO(file_bytes))
-
-        text = pytesseract.image_to_string(image)
-        return text
-    except Exception as e:
-        print(f"Error extracting Image: {e}")
-        return ""
-
 @app.post("/upload")
 async def upload_resume(file: UploadFile = File(...)):
 
     content = await file.read()
     filename = file.filename.lower()
     extracted_text = ""
-
 
     if filename.endswith(".pdf"):
         extracted_text = extract_text_from_pdf(content)
@@ -66,40 +31,8 @@ async def upload_resume(file: UploadFile = File(...)):
     if not extracted_text.strip():
         raise HTTPException(status_code=400, detail="Could not extract text from file.")
 
-
     try:
-        system_prompt = """
-        You are a resume parser. Extract the following fields from the resume text text:
-        - Name
-        - Email
-        - Phone Number
-        - Skills (as a list)
-        - Years of Experience
-        - Education (degree, major, institution)
-        - Current/Last Job
-        - Companies Worked At (as a list)
-        
-        Return the result correctly formatted as a JSON object. 
-        Do not include markdown formatting (like ```json), just the raw JSON string.
-        If a field is not found, use null or "Not Found".
-        """
-
-        response = client.chat.completions.create(
-            model="gpt-3.5-turbo",
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": extracted_text}
-            ],
-            temperature=0
-        )
-        
-        gpt_response = response.choices[0].message.content.strip()
-        
-
-        if gpt_response.startswith("```"):
-            gpt_response = gpt_response.strip("`").replace("json", "").strip()
-
-        parsed_data = json.loads(gpt_response)
+        parsed_data = extract_resume_data(extracted_text)
         print(parsed_data)
         return {
             "message": "Resume processed successfully",
@@ -107,7 +40,7 @@ async def upload_resume(file: UploadFile = File(...)):
         }
 
     except Exception as e:
-        print(f"OpenAI Error: {e}")
+        print(f"Processing Error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/")

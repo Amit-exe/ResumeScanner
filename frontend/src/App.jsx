@@ -1,13 +1,14 @@
 import { useState, useRef, useEffect } from 'react'
-import axios from 'axios'
 import './App.css'
+import MessageBubble from './components/MessageBubble'
+import FileUpload from './components/FileUpload'
+import { uploadResume } from './services/api'
 
 function App() {
   const [messages, setMessages] = useState([
     { role: 'bot', type: 'text', content: 'Hello! Upload a resume (PDF or Image) and I will extract the details for you.' }
   ])
   const [loading, setLoading] = useState(false)
-  const fileInputRef = useRef(null)
   const chatEndRef = useRef(null)
 
   const scrollToBottom = () => {
@@ -16,27 +17,13 @@ function App() {
 
   useEffect(scrollToBottom, [messages])
 
-  const handleFileUpload = async (event) => {
-    const file = event.target.files[0]
-    if (!file) return
-
-
+  const handleFileUpload = async (file) => {
     const userMsg = { role: 'user', type: 'text', content: `Uploaded: ${file.name}` }
     setMessages(prev => [...prev, userMsg])
     setLoading(true)
 
-    const formData = new FormData()
-    formData.append('file', file)
-
     try {
-
-      const response = await axios.post('http://localhost:8000/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
-
-      const data = response.data.data
-
-
+      const data = await uploadResume(file)
       const botMsg = { role: 'bot', type: 'table', content: data }
       setMessages(prev => [...prev, botMsg])
 
@@ -46,51 +33,7 @@ function App() {
       setMessages(prev => [...prev, errorMsg])
     } finally {
       setLoading(false)
-      if (fileInputRef.current) fileInputRef.current.value = ''
     }
-  }
-
-  const renderValue = (value) => {
-    if (Array.isArray(value)) {
-      return (
-        <ul className="table-list">
-          {value.map((item, idx) => (
-            <li key={idx}>{renderValue(item)}</li>
-          ))}
-        </ul>
-      )
-    } else if (typeof value === 'object' && value !== null) {
-      return (
-        <div className="nested-table-container">
-          {Object.entries(value).map(([subKey, subValue]) => (
-            <div key={subKey} className="nested-row">
-              <span className="nested-key">{subKey.replace(/_/g, ' ')}: </span>
-              <span className="nested-value">{renderValue(subValue)}</span>
-            </div>
-          ))}
-        </div>
-      )
-    }
-    return value?.toString() || 'N/A'
-  }
-
-  const renderTable = (data) => {
-    return (
-      <div className="resume-table-container">
-        <table className="resume-table">
-          <tbody>
-            {Object.entries(data).map(([key, value]) => (
-              <tr key={key}>
-                <td className="table-key">{key.replace(/_/g, ' ')}</td>
-                <td className="table-value">
-                  {renderValue(value)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )
   }
 
   return (
@@ -101,15 +44,7 @@ function App() {
 
       <div className="chat-window">
         {messages.map((msg, index) => (
-          <div key={index} className={`message-row ${msg.role}`}>
-            <div className={`message-bubble ${msg.role}`}>
-              {msg.type === 'text' ? (
-                <p>{msg.content}</p>
-              ) : (
-                renderTable(msg.content)
-              )}
-            </div>
-          </div>
+          <MessageBubble key={index} message={msg} />
         ))}
         {loading && (
           <div className="message-row bot">
@@ -121,19 +56,7 @@ function App() {
         <div ref={chatEndRef} />
       </div>
 
-      <div className="input-area">
-        <input
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png"
-          onChange={handleFileUpload}
-          ref={fileInputRef}
-          style={{ display: 'none' }}
-          id="file-upload"
-        />
-        <label htmlFor="file-upload" className="upload-btn">
-          📎 Upload Resume
-        </label>
-      </div>
+      <FileUpload onUpload={handleFileUpload} disabled={loading} />
     </div>
   )
 }
