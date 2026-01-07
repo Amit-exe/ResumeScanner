@@ -20,7 +20,7 @@ function App() {
     const file = event.target.files[0]
     if (!file) return
 
-    // Add user message
+
     const userMsg = { role: 'user', type: 'text', content: `Uploaded: ${file.name}` }
     setMessages(prev => [...prev, userMsg])
     setLoading(true)
@@ -29,14 +29,14 @@ function App() {
     formData.append('file', file)
 
     try {
-      // Assuming backend is on port 8000
+
       const response = await axios.post('http://localhost:8000/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       })
 
       const data = response.data.data
 
-      // Add bot response with table data
+
       const botMsg = { role: 'bot', type: 'table', content: data }
       setMessages(prev => [...prev, botMsg])
 

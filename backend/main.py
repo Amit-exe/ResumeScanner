@@ -14,17 +14,15 @@ load_dotenv()
 
 app = FastAPI()
 
-# Allow CORS for React Frontend
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify the frontend URL
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Initialize OpenAI Client (Expects OPENAI_API_KEY in env)
-# If not set, it will raise an error when called.
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 def extract_text_from_pdf(file_bytes: bytes) -> str:
@@ -43,7 +41,7 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
 def extract_text_from_image(file_bytes: bytes) -> str:
     try:
         image = Image.open(io.BytesIO(file_bytes))
-        # Tesseract needs to be installed on the system (brew install tesseract on Mac)
+
         text = pytesseract.image_to_string(image)
         return text
     except Exception as e:
@@ -52,12 +50,12 @@ def extract_text_from_image(file_bytes: bytes) -> str:
 
 @app.post("/upload")
 async def upload_resume(file: UploadFile = File(...)):
-    # 1. Read file content
+
     content = await file.read()
     filename = file.filename.lower()
     extracted_text = ""
 
-    # 2. Extract Text based on file type
+
     if filename.endswith(".pdf"):
         extracted_text = extract_text_from_pdf(content)
     elif filename.endswith((".png", ".jpg", ".jpeg")):
@@ -68,7 +66,7 @@ async def upload_resume(file: UploadFile = File(...)):
     if not extracted_text.strip():
         raise HTTPException(status_code=400, detail="Could not extract text from file.")
 
-    # 3. Process with OpenAI
+
     try:
         system_prompt = """
         You are a resume parser. Extract the following fields from the resume text text:
@@ -87,7 +85,7 @@ async def upload_resume(file: UploadFile = File(...)):
         """
 
         response = client.chat.completions.create(
-            model="gpt-3.5-turbo", # or gpt-4
+            model="gpt-3.5-turbo",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": extracted_text}
@@ -97,7 +95,7 @@ async def upload_resume(file: UploadFile = File(...)):
         
         gpt_response = response.choices[0].message.content.strip()
         
-        # Cleanup in case GPT adds markdown code blocks
+
         if gpt_response.startswith("```"):
             gpt_response = gpt_response.strip("`").replace("json", "").strip()
 
